@@ -71,12 +71,12 @@ Safe. No auth conflicts. Each gets own session_id. Only shared constraint is rat
 
 ## Theme System
 
-14 built-in themes defined in `src/renderer/themes.ts`. Default is "Readout".
+15 built-in themes defined in `src/renderer/themes.ts`. Default is "CCUX".
 Themes are applied via CSS custom properties at runtime (`applyTheme()` sets vars on `:root`).
 Fallback values in `index.css` @theme block match the default Readout theme.
 Settings store persists theme choice in localStorage (`ccux:theme`).
 
-Themes: Readout, Midnight, Claude Sunset, Light, Gruvbox Dark, Blue Night, Dracula, Nord, Catppuccin, One Dark, Solarized Light, Catppuccin Latte, GitHub Light, Rosé Pine Dawn.
+Themes: Readout, Midnight, Claude Sunset, Light, Gruvbox Dark, Blue Night, Dracula, Nord, Catppuccin, One Dark, Solarized Light, Catppuccin Latte, GitHub Light, Rosé Pine Dawn, CCUX.
 
 Tool colors: per-theme (dark themes share defaults, light theme has darker variants).
 Fonts: Inter (sans), JetBrains Mono (mono)

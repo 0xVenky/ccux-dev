@@ -488,9 +488,44 @@ export const themes: Theme[] = [
       'heatmap-3': '#286983',
     },
   },
+  {
+    id: 'ccux',
+    name: 'CCUX',
+    description: 'Purple-to-orange gradient, the signature CCUX look',
+    type: 'dark',
+    colors: {
+      'bg': '#100E18',
+      'bg-deep': '#0B0A12',
+      'surface': '#1A1625',
+      'surface-hover': '#221C30',
+      'surface-active': '#2D2540',
+      'surface-elevated': '#251F34',
+      'border': '#362C50',
+      'border-muted': '#221C32',
+      'fg': '#E6E0F0',
+      'fg-muted': '#9890B0',
+      'fg-dim': '#6A6088',
+      'fg-faint': '#3A3255',
+      'accent': '#6E56CF',
+      'error': '#E8593C',
+      'success': '#5AC98A',
+      'tool-read': '#C06090',
+      'tool-write': '#5AC98A',
+      'tool-edit': '#E8935A',
+      'tool-bash': '#E8593C',
+      'tool-search': '#8B6EE0',
+      'tool-mcp': '#B44E7A',
+      'diff-add': '#5AC98A',
+      'diff-del': '#E8593C',
+      'heatmap-0': '#1A1625',
+      'heatmap-1': '#2D1A3E',
+      'heatmap-2': '#6E56CF',
+      'heatmap-3': '#B44E7A',
+    },
+  },
 ]
 
-export const defaultThemeId = 'readout'
+export const defaultThemeId = 'ccux'
 
 export function getTheme(id: string): Theme {
   return themes.find(t => t.id === id) ?? themes[0]
