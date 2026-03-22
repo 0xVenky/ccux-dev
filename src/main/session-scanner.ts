@@ -11,7 +11,7 @@ interface SessionMeta {
   updatedAt: string
 }
 
-function readHead(filePath: string, bytes = 8192): string {
+function readHead(filePath: string, bytes = 65536): string {
   let fd: number
   try {
     fd = openSync(filePath, 'r')
@@ -124,4 +124,159 @@ export function scanSessions(db: SessionDB): number {
 
 export function encodeProjectPath(path: string): string {
   return path.replace(/\//g, '-')
+}
+
+// ── Token extraction from JSONL files ──
+
+interface SessionUsage {
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  cacheCreateTokens: number
+}
+
+function extractUsageFromJSONL(filePath: string): SessionUsage {
+  let content: string
+  try {
+    content = readFileSync(filePath, 'utf-8')
+  } catch {
+    return { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheCreateTokens: 0 }
+  }
+
+  let inputTokens = 0
+  let outputTokens = 0
+  let cacheReadTokens = 0
+  let cacheCreateTokens = 0
+
+  const lines = content.split('\n')
+  for (const line of lines) {
+    if (!line.trim()) continue
+    try {
+      const entry = JSON.parse(line)
+      if (entry.type !== 'assistant') continue
+      const msg = entry.message
+      if (!msg || !msg.stop_reason) continue // Only count final message per turn
+      const usage = msg.usage
+      if (!usage || !usage.output_tokens) continue
+
+      inputTokens += usage.input_tokens || 0
+      outputTokens += usage.output_tokens || 0
+      cacheReadTokens += usage.cache_read_input_tokens || 0
+      cacheCreateTokens += usage.cache_creation_input_tokens || 0
+    } catch {
+      continue
+    }
+  }
+
+  return { inputTokens, outputTokens, cacheReadTokens, cacheCreateTokens }
+}
+
+// Approximate cost based on model pricing (per million tokens)
+const MODEL_PRICING: Record<string, { input: number; output: number; cacheRead: number; cacheWrite: number }> = {
+  'claude-opus-4-6':   { input: 15, output: 75, cacheRead: 1.5, cacheWrite: 18.75 },
+  'claude-sonnet-4-6': { input: 3,  output: 15, cacheRead: 0.3, cacheWrite: 3.75 },
+  'claude-haiku-4-5':  { input: 0.8, output: 4, cacheRead: 0.08, cacheWrite: 1 },
+  // Fallback for older/unknown models
+  'default':           { input: 3,  output: 15, cacheRead: 0.3, cacheWrite: 3.75 },
+}
+
+function estimateCost(usage: SessionUsage, model: string | null): number {
+  // Find matching pricing
+  let pricing = MODEL_PRICING['default']
+  if (model) {
+    for (const [key, p] of Object.entries(MODEL_PRICING)) {
+      if (key !== 'default' && model.includes(key)) {
+        pricing = p
+        break
+      }
+    }
+  }
+
+  const cost =
+    (usage.inputTokens / 1_000_000) * pricing.input +
+    (usage.outputTokens / 1_000_000) * pricing.output +
+    (usage.cacheReadTokens / 1_000_000) * pricing.cacheRead +
+    (usage.cacheCreateTokens / 1_000_000) * pricing.cacheWrite
+
+  return Math.round(cost * 10000) / 10000 // Round to 4 decimal places
+}
+
+/**
+ * Backfill token counts and titles for sessions that have 0 tokens in the database.
+ * Reads the full JSONL file for each session and sums up usage data.
+ * Does NOT modify updated_at timestamps.
+ * Returns number of sessions updated.
+ */
+export function backfillTokens(db: SessionDB): number {
+  const projectsDir = join(homedir(), '.claude', 'projects')
+  const sessions = db.listSessions()
+  let updated = 0
+
+  for (const session of sessions) {
+    const jsonlPath = join(projectsDir, session.project_path_encoded, `${session.id}.jsonl`)
+    const needsTokens = (session.total_input_tokens || 0) + (session.total_output_tokens || 0) === 0
+    const needsTitle = !session.title || session.title === 'Untitled session'
+
+    if (!needsTokens && !needsTitle) continue
+
+    // For tokens, read the full file
+    if (needsTokens) {
+      const usage = extractUsageFromJSONL(jsonlPath)
+      const totalIn = usage.inputTokens + usage.cacheReadTokens + usage.cacheCreateTokens
+      const totalOut = usage.outputTokens
+
+      if (totalIn > 0 || totalOut > 0) {
+        db.backfillTokens(session.id, totalIn, totalOut, usage.cacheReadTokens)
+
+        // Also estimate cost if it's 0
+        if ((session.total_cost_usd || 0) === 0) {
+          const cost = estimateCost(usage, session.model)
+          if (cost > 0) db.backfillCost(session.id, cost)
+        }
+        updated++
+      }
+    }
+
+    // For title, re-read head of file (now with 64KB instead of 8KB)
+    if (needsTitle) {
+      const meta = parseSessionMeta(jsonlPath)
+      if (meta && meta.title && meta.title !== 'Untitled session') {
+        db.upsertSession({ id: session.id, title: meta.title })
+      }
+    }
+  }
+
+  return updated
+}
+
+/**
+ * Repair updated_at timestamps from JSONL file mtimes.
+ * Use when timestamps were accidentally overwritten.
+ */
+export function repairTimestamps(db: SessionDB): number {
+  const projectsDir = join(homedir(), '.claude', 'projects')
+  const sessions = db.listSessions()
+  let repaired = 0
+
+  // If many sessions have the same updated_at (within 30s), they were likely corrupted
+  const times = sessions.map(s => new Date(s.updated_at).getTime())
+  const recent = times.filter(t => Math.abs(t - Date.now()) < 300_000) // within 5 min
+  if (recent.length < 10) return 0 // Not enough to indicate corruption
+
+  for (const session of sessions) {
+    const jsonlPath = join(projectsDir, session.project_path_encoded, `${session.id}.jsonl`)
+    try {
+      const mtime = statSync(jsonlPath).mtime.toISOString()
+      // Only repair if the current updated_at is suspiciously recent (within 5 min)
+      const sessionTime = new Date(session.updated_at).getTime()
+      if (Math.abs(sessionTime - Date.now()) < 300_000) {
+        db.upsertSession({ id: session.id, updated_at: mtime })
+        repaired++
+      }
+    } catch {
+      continue
+    }
+  }
+
+  return repaired
 }

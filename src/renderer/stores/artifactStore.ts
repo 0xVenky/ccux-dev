@@ -27,13 +27,17 @@ export interface ActiveFile {
 interface ArtifactState {
   isOpen: boolean
   activeFile: ActiveFile | null
+  width: number
   openArtifact: (file: ActiveFile) => void
   close: () => void
+  setWidth: (w: number) => void
 }
 
 export const useArtifactStore = create<ArtifactState>((set) => ({
   isOpen: false,
   activeFile: null,
+  width: 480,
   openArtifact: (file) => set({ isOpen: true, activeFile: file }),
   close: () => set({ isOpen: false, activeFile: null }),
+  setWidth: (w) => set({ width: Math.max(280, Math.min(w, 900)) }),
 }))

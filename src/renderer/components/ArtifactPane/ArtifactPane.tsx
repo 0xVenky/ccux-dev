@@ -1,7 +1,10 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import { useArtifactStore } from '../../stores/artifactStore'
+import { useSettingsStore } from '../../stores/settingsStore'
+import { getTheme } from '../../themes'
 import { createHighlighter, type Highlighter } from 'shiki'
 import { structuredPatch } from 'diff'
+import { marked } from 'marked'
 
 // ── Shiki singleton ──
 
@@ -18,7 +21,7 @@ function getHighlighter(): Promise<Highlighter> {
   if (hlInstance) return Promise.resolve(hlInstance)
   if (!hlLoading) {
     hlLoading = createHighlighter({
-      themes: ['github-dark-default'],
+      themes: ['github-dark-default', 'github-light-default'],
       langs: LANGS,
     }).then(hl => { hlInstance = hl; return hl })
   }
@@ -64,7 +67,7 @@ function computeDiff(before: string, after: string, filePath: string): DiffLine[
 // ── Badge color ──
 
 function badgeColor(type: 'code' | 'diff'): string {
-  return type === 'code' ? '#6ec99a' : '#d4a856'
+  return type === 'code' ? 'var(--color-tool-write)' : 'var(--color-tool-edit)'
 }
 
 // ── Sub-components ──
@@ -90,7 +93,7 @@ function CodeView({ html, content }: { html: string; content: string }) {
             <tr key={i}>
               <td
                 className="text-right pr-3 pl-2 select-none align-top"
-                style={{ color: '#3d3d3d', width: 40 }}
+                style={{ color: 'var(--color-fg-faint)', width: 40 }}
               >
                 {i + 1}
               </td>
@@ -105,7 +108,7 @@ function CodeView({ html, content }: { html: string; content: string }) {
   )
 }
 
-function DiffView({ lines }: { lines: DiffLine[] }) {
+function DiffView({ lines, isLight }: { lines: DiffLine[]; isLight: boolean }) {
   if (lines.length === 0) {
     return <div className="text-xs text-fg-dim font-mono p-4">No changes</div>
   }
@@ -121,7 +124,7 @@ function DiffView({ lines }: { lines: DiffLine[] }) {
                   <td
                     colSpan={3}
                     className="px-3 py-1 text-fg-dim"
-                    style={{ backgroundColor: '#141414' }}
+                    style={{ backgroundColor: 'var(--color-surface)' }}
                   >
                     {line.text}
                   </td>
@@ -129,30 +132,31 @@ function DiffView({ lines }: { lines: DiffLine[] }) {
               )
             }
 
+            const diffBgPct = isLight ? '15%' : '7%'
             const bgColor =
-              line.type === 'add' ? 'rgba(110,201,154,0.07)' :
-              line.type === 'del' ? 'rgba(224,108,117,0.07)' :
+              line.type === 'add' ? `color-mix(in srgb, var(--color-diff-add) ${diffBgPct}, transparent)` :
+              line.type === 'del' ? `color-mix(in srgb, var(--color-diff-del) ${diffBgPct}, transparent)` :
               'transparent'
             const textColor =
-              line.type === 'add' ? '#6ec99a' :
-              line.type === 'del' ? '#e06c75' :
-              '#636363'
+              line.type === 'add' ? 'var(--color-diff-add)' :
+              line.type === 'del' ? 'var(--color-diff-del)' :
+              'var(--color-fg-dim)'
             const borderColor =
-              line.type === 'add' ? '#6ec99a' :
-              line.type === 'del' ? '#e06c75' :
+              line.type === 'add' ? 'var(--color-diff-add)' :
+              line.type === 'del' ? 'var(--color-diff-del)' :
               'transparent'
 
             return (
               <tr key={i} style={{ backgroundColor: bgColor }}>
                 <td
                   className="text-right px-1.5 select-none align-top"
-                  style={{ color: '#3d3d3d', width: 34 }}
+                  style={{ color: 'var(--color-fg-faint)', width: 34 }}
                 >
                   {line.oldLineNo ?? ''}
                 </td>
                 <td
                   className="text-right px-1.5 select-none align-top"
-                  style={{ color: '#3d3d3d', width: 34 }}
+                  style={{ color: 'var(--color-fg-faint)', width: 34 }}
                 >
                   {line.newLineNo ?? ''}
                 </td>
@@ -175,16 +179,65 @@ function DiffView({ lines }: { lines: DiffLine[] }) {
   )
 }
 
+// ── Rendered markdown view ──
+
+function RenderedMarkdownView({ content }: { content: string }) {
+  const html = marked.parse(content) as string
+  return (
+    <div
+      className="md-content text-sm leading-relaxed text-fg p-5"
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  )
+}
+
 // ── Main component ──
 
 export function ArtifactPane() {
   const isOpen = useArtifactStore(s => s.isOpen)
   const activeFile = useArtifactStore(s => s.activeFile)
   const close = useArtifactStore(s => s.close)
+  const width = useArtifactStore(s => s.width)
+  const setWidth = useArtifactStore(s => s.setWidth)
+  const themeId = useSettingsStore(s => s.theme)
+  const isLight = getTheme(themeId).type === 'light'
 
   const [highlightedHtml, setHighlightedHtml] = useState('')
   const [diffLines, setDiffLines] = useState<DiffLine[]>([])
   const [copied, setCopied] = useState(false)
+  const [dragging, setDragging] = useState(false)
+  const [renderMarkdown, setRenderMarkdown] = useState(false)
+  const dragRef = useRef<{ startX: number; startWidth: number } | null>(null)
+
+  // Resize drag handlers
+  useEffect(() => {
+    if (!dragging) return
+    const onMouseMove = (e: MouseEvent) => {
+      if (!dragRef.current) return
+      const delta = dragRef.current.startX - e.clientX
+      setWidth(dragRef.current.startWidth + delta)
+    }
+    const onMouseUp = () => {
+      setDragging(false)
+      dragRef.current = null
+      document.body.style.cursor = ''
+      document.body.style.userSelect = ''
+    }
+    document.body.style.cursor = 'col-resize'
+    document.body.style.userSelect = 'none'
+    window.addEventListener('mousemove', onMouseMove)
+    window.addEventListener('mouseup', onMouseUp)
+    return () => {
+      window.removeEventListener('mousemove', onMouseMove)
+      window.removeEventListener('mouseup', onMouseUp)
+    }
+  }, [dragging, setWidth])
+
+  const onResizeStart = (e: React.MouseEvent) => {
+    e.preventDefault()
+    dragRef.current = { startX: e.clientX, startWidth: width }
+    setDragging(true)
+  }
 
   // Escape to close
   useEffect(() => {
@@ -197,6 +250,13 @@ export function ArtifactPane() {
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
   }, [isOpen, close])
+
+  // Reset rendered mode when file changes
+  useEffect(() => {
+    setRenderMarkdown(false)
+  }, [activeFile?.path])
+
+  const isMarkdownFile = activeFile?.language === 'markdown'
 
   // Syntax highlight for code view
   useEffect(() => {
@@ -211,7 +271,7 @@ export function ArtifactPane() {
         try {
           const html = hl.codeToHtml(activeFile.content, {
             lang: activeFile.language,
-            theme: 'github-dark-default',
+            theme: isLight ? 'github-light-default' : 'github-dark-default',
           })
           setHighlightedHtml(html)
         } catch {
@@ -220,7 +280,7 @@ export function ArtifactPane() {
       })
       .catch(() => { if (!cancelled) setHighlightedHtml('') })
     return () => { cancelled = true }
-  }, [activeFile])
+  }, [activeFile, isLight])
 
   // Compute diff for diff view
   useEffect(() => {
@@ -248,17 +308,25 @@ export function ArtifactPane() {
 
   return (
     <div
-      className="shrink-0 flex flex-col border-l border-[#1b1b1b] overflow-hidden"
+      className="shrink-0 flex flex-col overflow-hidden relative"
       style={{
-        width: isOpen ? 480 : 0,
-        transition: 'width 250ms ease',
-        backgroundColor: '#0c0c0c',
+        width: isOpen ? width : 0,
+        transition: dragging ? 'none' : 'width 250ms ease',
+        backgroundColor: 'var(--color-bg)',
       }}
     >
+      {/* Resize handle */}
+      {isOpen && (
+        <div
+          onMouseDown={onResizeStart}
+          className="absolute left-0 top-0 bottom-0 w-1.5 cursor-col-resize z-10 hover:bg-accent/40 transition-colors"
+          style={{ backgroundColor: dragging ? 'var(--color-accent)' : 'transparent' }}
+        />
+      )}
       {activeFile && (
         <>
           {/* Header */}
-          <div className="shrink-0 flex items-center gap-2 px-3 h-10 bg-[#141414] border-b border-[#1b1b1b]">
+          <div className="shrink-0 flex items-center gap-2 px-3 h-11 bg-surface border-b border-border">
             <span
               className="text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0"
               style={{
@@ -280,28 +348,42 @@ export function ArtifactPane() {
           </div>
 
           {/* Content */}
-          <div className="flex-1 overflow-auto" style={{ backgroundColor: '#0a0a0a' }}>
-            {activeFile.type === 'code' ? (
+          <div className="flex-1 overflow-auto bg-bg-deep">
+            {renderMarkdown && isMarkdownFile ? (
+              <RenderedMarkdownView content={activeFile.content} />
+            ) : activeFile.type === 'code' ? (
               <CodeView html={highlightedHtml} content={activeFile.content} />
             ) : (
-              <DiffView lines={diffLines} />
+              <DiffView lines={diffLines} isLight={isLight} />
             )}
           </div>
 
           {/* Footer */}
-          <div className="shrink-0 flex items-center gap-2 px-3 h-10 bg-[#141414] border-t border-[#1b1b1b]">
+          <div className="shrink-0 flex items-center gap-2 px-3 h-11 bg-surface border-t border-border">
             <button
               onClick={handleCopy}
-              className="text-xs text-fg-muted px-2.5 py-1 rounded border border-[#232323] bg-[#141414] hover:bg-[#1a1a1a] transition-colors"
+              className="text-xs text-fg-muted px-2.5 py-1 rounded border border-border bg-surface hover:bg-surface-hover transition-colors"
             >
               {copied ? 'Copied!' : 'Copy'}
             </button>
             <button
               onClick={handleOpenInEditor}
-              className="text-xs text-fg-muted px-2.5 py-1 rounded border border-[#232323] bg-[#141414] hover:bg-[#1a1a1a] transition-colors"
+              className="text-xs text-fg-muted px-2.5 py-1 rounded border border-border bg-surface hover:bg-surface-hover transition-colors"
             >
               Open in Editor
             </button>
+            {isMarkdownFile && activeFile.type === 'code' && (
+              <button
+                onClick={() => setRenderMarkdown(!renderMarkdown)}
+                className={`text-xs px-2.5 py-1 rounded border transition-colors ${
+                  renderMarkdown
+                    ? 'text-accent border-accent/30 bg-accent/10 hover:bg-accent/15'
+                    : 'text-fg-muted border-border bg-surface hover:bg-surface-hover'
+                }`}
+              >
+                {renderMarkdown ? 'Source' : 'Rendered'}
+              </button>
+            )}
           </div>
         </>
       )}

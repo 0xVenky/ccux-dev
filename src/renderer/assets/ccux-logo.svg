@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 80" width="280" height="80">
+  <defs>
+    <linearGradient id="grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6E56CF"/>
+      <stop offset="100%" stop-color="#E8593C"/>
+    </linearGradient>
+  </defs>
+  <path d="M4 8L42 30L4 52" stroke="url(#grad)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <line x1="12" y1="62" x2="46" y2="62" stroke="url(#grad)" stroke-width="3.5" stroke-linecap="round" opacity="0.55"/>
+  <text x="62" y="40" font-family="'SF Mono','Fira Code','Menlo','Consolas',monospace" font-size="36" font-weight="700" fill="currentColor" letter-spacing="-2" dominant-baseline="central">ccux</text>
+  <text x="62" y="66" font-family="'SF Mono','Fira Code','Menlo','Consolas',monospace" font-size="13" fill="currentColor" opacity="0.5" letter-spacing="4" dominant-baseline="central">.dev</text>
+</svg>

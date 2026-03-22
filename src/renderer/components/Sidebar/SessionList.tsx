@@ -32,7 +32,7 @@ function groupSessions(sessions: SessionEntry[]): Groups {
 
 function SectionHeader({ title }: { title: string }) {
   return (
-    <div className="px-3 pt-4 pb-1 text-[11px] font-medium uppercase tracking-wider text-fg-faint select-none">
+    <div className="px-2.5 pt-3 pb-1 text-[10px] font-medium uppercase tracking-wider text-fg-faint select-none">
       {title}
     </div>
   )

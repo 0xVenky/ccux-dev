@@ -1,32 +1,65 @@
 {
-  "name": "c4-code",
+  "name": "ccux",
   "version": "0.1.0",
-  "description": "C4.code — Claude Code Command Center",
+  "productName": "CCUX",
+  "description": "CCUX — Claude Code UX",
+  "homepage": "https://ccux.dev",
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
-    "preview": "electron-vite preview"
+    "preview": "electron-vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "better-sqlite3": "^11.0.0",
+    "chokidar": "^5.0.0",
     "diff": "^8.0.3",
     "marked": "^14.0.0",
     "shiki": "^4.0.2",
+    "simple-git": "^3.33.0",
     "zustand": "^5.0.0"
   },
   "devDependencies": {
     "@electron/rebuild": "^4.0.0",
     "@tailwindcss/vite": "^4.0.0",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.2",
+    "@testing-library/user-event": "^14.6.1",
     "@types/better-sqlite3": "^7.6.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.0.0",
     "electron": "^35.0.0",
+    "electron-builder": "^26.8.1",
     "electron-vite": "^3.0.0",
+    "jsdom": "^29.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "tailwindcss": "^4.0.0",
-    "typescript": "^5.7.0"
+    "typescript": "^5.7.0",
+    "vitest": "^4.1.0"
+  },
+  "build": {
+    "appId": "dev.ccux.app",
+    "productName": "CCUX",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "out/**/*",
+      "resources/**/*"
+    ],
+    "mac": {
+      "icon": "resources/icon.icns",
+      "category": "public.app-category.developer-tools"
+    },
+    "win": {
+      "icon": "resources/icon.ico"
+    },
+    "linux": {
+      "icon": "resources/icon.png"
+    }
   }
 }

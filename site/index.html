@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CCUX — A Desktop UX for Claude Code</title>
+  <meta name="description" content="CCUX is a free, open-source desktop app that gives Claude Code CLI a rich structured UI. Download for macOS.">
+  <meta property="og:title" content="CCUX — A Desktop UX for Claude Code">
+  <meta property="og:description" content="Free, open-source desktop app that wraps Claude Code CLI with a rich structured UI.">
+  <meta property="og:url" content="https://ccux.dev">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="favicon.png" type="image/png">
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --purple: #6E56CF;
+      --mid: #B44E7A;
+      --orange: #E8593C;
+      --bg: #0C0C0E;
+      --surface: #141418;
+      --text: #E8E8EC;
+      --text-dim: #8B8B9A;
+      --radius: 12px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .mono {
+      font-family: 'SF Mono', 'Fira Code', 'Menlo', 'Consolas', monospace;
+    }
+
+    /* Gradient glow behind hero */
+    .glow {
+      position: fixed;
+      top: -200px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 800px;
+      height: 500px;
+      background: radial-gradient(ellipse, rgba(110,86,207,0.15) 0%, rgba(232,89,60,0.08) 50%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 0 24px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Nav */
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 24px 0;
+    }
+
+    nav a {
+      color: var(--text-dim);
+      text-decoration: none;
+      font-size: 14px;
+      transition: color 0.2s;
+    }
+
+    nav a:hover { color: var(--text); }
+
+    .nav-links { display: flex; gap: 24px; }
+
+    /* Logo */
+    .logo-mark {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--text);
+    }
+
+    .logo-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+    }
+
+    .logo-text {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -1px;
+    }
+
+    /* Hero */
+    .hero {
+      text-align: center;
+      padding: 80px 0 48px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(110,86,207,0.3);
+      background: rgba(110,86,207,0.08);
+      font-size: 13px;
+      color: var(--purple);
+      margin-bottom: 24px;
+    }
+
+    h1 {
+      font-size: clamp(36px, 6vw, 56px);
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -2px;
+      margin-bottom: 20px;
+    }
+
+    .gradient-text {
+      background: linear-gradient(135deg, var(--purple), var(--mid), var(--orange));
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      font-size: 18px;
+      color: var(--text-dim);
+      max-width: 480px;
+      margin: 0 auto 40px;
+    }
+
+    /* Download button */
+    .download-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 32px;
+      border-radius: var(--radius);
+      background: linear-gradient(135deg, var(--purple), var(--mid));
+      color: #fff;
+      font-size: 16px;
+      font-weight: 600;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+      box-shadow: 0 4px 24px rgba(110,86,207,0.3);
+    }
+
+    .download-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 32px rgba(110,86,207,0.4);
+    }
+
+    .download-btn svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    .download-meta {
+      margin-top: 12px;
+      font-size: 13px;
+      color: var(--text-dim);
+    }
+
+    /* Screenshot / preview */
+    .preview {
+      margin: 56px 0;
+      border-radius: var(--radius);
+      border: 1px solid rgba(255,255,255,0.06);
+      background: var(--surface);
+      padding: 2px;
+      overflow: hidden;
+    }
+
+    .preview-inner {
+      border-radius: 10px;
+      background: #1A1A20;
+      padding: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 320px;
+      position: relative;
+    }
+
+    .preview-layout {
+      display: flex;
+      gap: 12px;
+      width: 100%;
+      max-width: 560px;
+      height: 240px;
+    }
+
+    .preview-pane {
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.06);
+      background: rgba(255,255,255,0.02);
+    }
+
+    .preview-sidebar { flex: 0 0 25%; }
+    .preview-main { flex: 1; }
+    .preview-artifact { flex: 0 0 30%; }
+
+    .pane-label {
+      padding: 10px 12px;
+      font-size: 11px;
+      color: var(--text-dim);
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+    }
+
+    .pane-lines {
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .pane-line {
+      height: 6px;
+      border-radius: 3px;
+      background: rgba(255,255,255,0.04);
+    }
+
+    .pane-line.accent {
+      background: linear-gradient(90deg, rgba(110,86,207,0.2), rgba(232,89,60,0.15));
+    }
+
+    /* Get Started */
+    .get-started {
+      padding-bottom: 56px;
+    }
+
+    .get-started h2 {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -1px;
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .paths {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 520px) {
+      .paths { grid-template-columns: 1fr; }
+    }
+
+    .path-card {
+      padding: 24px;
+      border-radius: var(--radius);
+      border: 1px solid rgba(255,255,255,0.06);
+      background: var(--surface);
+    }
+
+    .path-card.highlight {
+      border-color: rgba(110,86,207,0.25);
+      background: linear-gradient(135deg, rgba(110,86,207,0.06), rgba(232,89,60,0.03));
+    }
+
+    .path-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: var(--purple);
+      margin-bottom: 10px;
+    }
+
+    .path-card h3 {
+      font-size: 17px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+
+    .steps {
+      list-style: none;
+      counter-reset: step;
+    }
+
+    .steps li {
+      counter-increment: step;
+      position: relative;
+      padding-left: 28px;
+      margin-bottom: 10px;
+      font-size: 14px;
+      color: var(--text-dim);
+      line-height: 1.5;
+    }
+
+    .steps li::before {
+      content: counter(step);
+      position: absolute;
+      left: 0;
+      top: 1px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.06);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .steps li code {
+      background: rgba(255,255,255,0.06);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 12.5px;
+      color: var(--text);
+    }
+
+    .steps li a {
+      color: var(--purple);
+      text-decoration: none;
+    }
+
+    .steps li a:hover {
+      text-decoration: underline;
+    }
+
+    /* Features */
+    .features {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      padding-bottom: 64px;
+    }
+
+    @media (max-width: 520px) {
+      .features { grid-template-columns: 1fr; }
+    }
+
+    .feature {
+      padding: 20px;
+      border-radius: var(--radius);
+      border: 1px solid rgba(255,255,255,0.06);
+      background: var(--surface);
+    }
+
+    .feature-title {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .feature-desc {
+      font-size: 13px;
+      color: var(--text-dim);
+      line-height: 1.5;
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid rgba(255,255,255,0.06);
+      padding: 32px 0;
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-dim);
+    }
+
+    footer a {
+      color: var(--text-dim);
+      text-decoration: none;
+    }
+
+    footer a:hover { color: var(--text); }
+  </style>
+</head>
+<body>
+  <div class="glow"></div>
+
+  <div class="container">
+    <nav>
+      <a href="/" class="logo-mark">
+        <svg class="logo-icon" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#6E56CF"/>
+              <stop offset="50%" stop-color="#B44E7A"/>
+              <stop offset="100%" stop-color="#E8593C"/>
+            </linearGradient>
+          </defs>
+          <rect width="512" height="512" rx="114" fill="url(#bg)"/>
+          <path d="M152 128L340 256L152 384" stroke="#fff" stroke-width="36" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+          <line x1="192" y1="432" x2="368" y2="432" stroke="#fff" stroke-width="20" stroke-linecap="round" opacity="0.7"/>
+        </svg>
+        <span class="logo-text mono">ccux</span>
+      </a>
+      <div class="nav-links">
+        <a href="https://github.com/nicosxt/ccux">GitHub</a>
+        <a href="https://github.com/nicosxt/ccux/releases">Releases</a>
+      </div>
+    </nav>
+
+    <section class="hero">
+      <span class="badge">Free & Open Source</span>
+      <h1>A desktop UX for<br><span class="gradient-text">Claude Code</span></h1>
+      <p class="subtitle">
+        CCUX wraps the Claude Code CLI in a rich three-pane desktop app.
+        Sessions, artifacts, git, themes — all powered by your existing Claude setup.
+      </p>
+
+      <a href="https://github.com/nicosxt/ccux/releases/latest" class="download-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        Download for macOS
+      </a>
+      <p class="download-meta">Apple Silicon (arm64) &middot; Requires Claude Code CLI</p>
+    </section>
+
+    <div class="preview">
+      <div class="preview-inner">
+        <div class="preview-layout">
+          <div class="preview-pane preview-sidebar">
+            <div class="pane-label mono">Sessions</div>
+            <div class="pane-lines">
+              <div class="pane-line accent" style="width:80%"></div>
+              <div class="pane-line" style="width:65%"></div>
+              <div class="pane-line" style="width:90%"></div>
+              <div class="pane-line" style="width:50%"></div>
+            </div>
+          </div>
+          <div class="preview-pane preview-main">
+            <div class="pane-label mono">Conversation</div>
+            <div class="pane-lines">
+              <div class="pane-line" style="width:70%"></div>
+              <div class="pane-line accent" style="width:95%"></div>
+              <div class="pane-line accent" style="width:85%"></div>
+              <div class="pane-line" style="width:60%"></div>
+              <div class="pane-line" style="width:90%"></div>
+              <div class="pane-line accent" style="width:75%"></div>
+            </div>
+          </div>
+          <div class="preview-pane preview-artifact">
+            <div class="pane-label mono">Artifacts</div>
+            <div class="pane-lines">
+              <div class="pane-line accent" style="width:100%"></div>
+              <div class="pane-line" style="width:80%"></div>
+              <div class="pane-line" style="width:90%"></div>
+              <div class="pane-line accent" style="width:70%"></div>
+              <div class="pane-line" style="width:85%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section class="get-started">
+      <h2>Get Started</h2>
+      <div class="paths">
+        <div class="path-card highlight">
+          <div class="path-label">Already have Claude Code</div>
+          <h3>Download & Run</h3>
+          <ol class="steps">
+            <li><a href="https://github.com/nicosxt/ccux/releases/latest">Download CCUX</a> from GitHub Releases</li>
+            <li>Move <code>CCUX.app</code> to your Applications folder</li>
+            <li>Open CCUX — it finds your CLI automatically</li>
+          </ol>
+        </div>
+        <div class="path-card">
+          <div class="path-label">New to Claude Code</div>
+          <h3>Install CLI First</h3>
+          <ol class="steps">
+            <li><a href="https://code.claude.com/docs/en/overview#get-started">Install Claude Code CLI</a> and sign in</li>
+            <li>Verify it works: run <code>claude</code> in your terminal</li>
+            <li><a href="https://github.com/nicosxt/ccux/releases/latest">Download CCUX</a> and open it</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="features">
+      <div class="feature">
+        <div class="feature-title">Three-Pane Layout</div>
+        <div class="feature-desc">Sidebar for sessions, conversation in the center, artifact pane for code and diffs.</div>
+      </div>
+      <div class="feature">
+        <div class="feature-title">Full Claude Code Power</div>
+        <div class="feature-desc">Inherits auth, MCP servers, skills, CLAUDE.md, 1M context, and all tools.</div>
+      </div>
+      <div class="feature">
+        <div class="feature-title">14 Built-in Themes</div>
+        <div class="feature-desc">From Readout to Nord to Catppuccin. Instantly switch with a keystroke.</div>
+      </div>
+      <div class="feature">
+        <div class="feature-title">Session Management</div>
+        <div class="feature-desc">Browse, resume, and fork sessions. SQLite-backed with cost tracking.</div>
+      </div>
+      <div class="feature">
+        <div class="feature-title">Git Integration</div>
+        <div class="feature-desc">Status bar, commit dialog, branches — see and manage your repo without leaving the app.</div>
+      </div>
+      <div class="feature">
+        <div class="feature-title">Open Source</div>
+        <div class="feature-desc">MIT licensed. Free forever. Built in public on GitHub.</div>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    <div class="container">
+      <p>CCUX is open-source software &middot; <a href="https://github.com/nicosxt/ccux">GitHub</a></p>
+    </div>
+  </footer>
+</body>
+</html>

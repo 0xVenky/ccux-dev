@@ -1,4 +1,4 @@
-# C4.code — Claude Code Command Center
+# CCUX — Claude Code UX (ccux.dev)
 
 ## What This Project Is
 
@@ -6,12 +6,23 @@ A desktop app (Electron) that wraps Claude Code CLI as a headless subprocess and
 
 Three-pane layout: sidebar (sessions, skills, automations) | conversation (rendered CC output) | artifact pane (code, diffs, markdown).
 
+**Site:** ccux.dev | **Package name:** ccux | **App ID:** dev.ccux.app
+
+## Commands
+
+- `npm run dev` — Start in development mode (electron-vite)
+- `npm run build` — Production build (electron-vite)
+- `npx electron-builder --mac --dir` — Package macOS .app bundle (output: dist/mac-arm64/CCUX.app)
+- `npm test` — Run all tests (vitest)
+- `npm run test:watch` — Run tests in watch mode
+
 ## Architecture
 
 CC CLI subprocess via `claude -p --output-format stream-json --verbose --include-partial-messages`.
 Parse NDJSON from stdout. Write user prompts to stdin.
 SQLite for session metadata, cost tracking, automations.
 simple-git for git integration.
+`resolveClaudePath()` in cc-process.ts resolves the claude binary (handles packaged app PATH issues).
 
 This inherits CC's auth, MCP servers, skills, CLAUDE.md, 1M context, and all tools for free.
 
@@ -30,7 +41,7 @@ Sessions stored at: ~/.claude/projects/{encoded-path}/{session-id}.jsonl
 Path encoding: / → -. Example: /Users/venky/metrom → -Users-venky-metrom
 JSONL is append-only linked list (parentUuid → uuid). Types: user, assistant, queue-operation, file-history-snapshot, last-prompt.
 Global history: ~/.claude/history.jsonl
-C4's database: ~/.config/c4code/sessions.db (SQLite, augments CC data, never writes to CC files).
+CCUX database: ~/.config/ccux/sessions.db (SQLite, augments CC data, never writes to CC files).
 
 ## Concurrent CC Processes
 
@@ -58,13 +69,27 @@ Safe. No auth conflicts. Each gets own session_id. Only shared constraint is rat
 9. Accessible Mode (guided UI, templates, guardrails)
 10. Search + Replay (full-text search, session playback)
 
-## Design Tokens
+## Theme System
 
-bg: #0c0c0c, surface: #141414, hover: #1a1a1a, active: #212121
-text: #e2e2e2, #a0a0a0, #636363, #3d3d3d
-accent: #a78bfa
-Tool colors: Read=#6bc5c5, Write=#6ec99a, Edit=#d4a856, Bash=#c9895a, Search=#a78bfa, MCP=#5b9bd5
+14 built-in themes defined in `src/renderer/themes.ts`. Default is "Readout".
+Themes are applied via CSS custom properties at runtime (`applyTheme()` sets vars on `:root`).
+Fallback values in `index.css` @theme block match the default Readout theme.
+Settings store persists theme choice in localStorage (`ccux:theme`).
+
+Themes: Readout, Midnight, Claude Sunset, Light, Gruvbox Dark, Blue Night, Dracula, Nord, Catppuccin, One Dark, Solarized Light, Catppuccin Latte, GitHub Light, Rosé Pine Dawn.
+
+Tool colors: per-theme (dark themes share defaults, light theme has darker variants).
 Fonts: Inter (sans), JetBrains Mono (mono)
+
+## Branding & Assets
+
+- App name: **CCUX** (not C4, not C4.code)
+- Icons: `resources/icon.{icns,ico,png}`, `resources/favicon.png`
+- SVG assets: `src/renderer/assets/ccux-logo.svg` (wordmark), `src/renderer/assets/icon-base.svg` (app icon)
+- Empty conversation state: inline SVG in ConversationPane.tsx (uses `currentColor` for theme adaptation)
+- IPC channels use `c4:` prefix, `window.c4` bridge, localStorage `ccux:` prefix — IPC/bridge are internal, not user-facing
+- Notifications always fire on permission requests (no focus check), show "CCUX" as sender
+- electron-builder config in package.json `"build"` field, appId `dev.ccux.app`
 
 ## Key Rules
 
